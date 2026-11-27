@@ -585,6 +585,27 @@ async function addClientMaxBodyToHttpBlockIfMissing(sizeValue) {
   }
 }
 
+let _nginxHttp2DirectiveCache = null;
+
+async function nginxSupportsHttp2Directive() {
+  if (_nginxHttp2DirectiveCache !== null) return _nginxHttp2DirectiveCache;
+
+  try {
+    const { stdout, stderr } = await safeRunCommand("nginx", ["-v"], "Failed to get Nginx version", false, { silent: true });
+    const match = `${stdout}${stderr}`.match(/nginx\/(\d+)\.(\d+)\.(\d+)/);
+    if (!match) {
+      _nginxHttp2DirectiveCache = false;
+    } else {
+      const [major, minor, patch] = match.slice(1).map(Number);
+      _nginxHttp2DirectiveCache = major > 1 || (major === 1 && (minor > 25 || (minor === 25 && patch >= 1)));
+    }
+  } catch {
+    _nginxHttp2DirectiveCache = false;
+  }
+
+  return _nginxHttp2DirectiveCache;
+}
+
 const NGINX_SECURITY_HEADERS = `
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -657,7 +678,9 @@ ${NGINX_PROXY_HEADERS}
 `;
   }
 
-  const http2Suffix = useHttp2 ? " http2" : "";
+  const useHttp2Directive = useHttp2 && (await nginxSupportsHttp2Directive());
+  const http2Suffix = useHttp2 && !useHttp2Directive ? " http2" : "";
+  const http2Directive = useHttp2Directive ? "http2 on;" : "";
   let configContent;
 
   if (useHttps) {
@@ -688,6 +711,7 @@ ${NGINX_PROXY_HEADERS}
 
         listen 443 ssl${http2Suffix};
         listen [::]:443 ssl${http2Suffix};
+        ${http2Directive}
 
         ssl_certificate /etc/letsencrypt/live/${domain}/fullchain.pem;
         ssl_certificate_key /etc/letsencrypt/live/${domain}/privkey.pem;
@@ -716,6 +740,7 @@ ${NGINX_PROXY_HEADERS}
 
         listen 80${http2Suffix};
         listen [::]:80${http2Suffix};
+        ${http2Directive}
       }
     `;
   }

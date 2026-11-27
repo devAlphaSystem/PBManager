@@ -1,13 +1,13 @@
 {
   "name": "alpha-system-pbmanager",
-  "version": "0.10.1",
-  "updated": "2026.10.27.1305",
+  "version": "0.10.2",
+  "updated": "2026.11.27.0702",
   "type": "module",
   "main": "pb-manager.js",
   "scripts": {
     "format": "prettier --write ."
   },
   "devDependencies": {
-    "prettier": "^3.9.10"
+    "prettier": "^3.10.1"
   }
 }
